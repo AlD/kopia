@@ -98,6 +98,8 @@ type Server struct {
 	// +checklocks:serverMutex
 	maint *srvMaintenance
 	// +checklocks:serverMutex
+	notifDigest *srvNotificationDigest
+	// +checklocks:serverMutex
 	sourceManagers map[snapshot.SourceInfo]*sourceManager
 	// +checklocks:serverMutex
 	mounts map[object.ID]mount.Controller
@@ -496,7 +498,22 @@ func (s *Server) refreshLocked(ctx context.Context) error {
 		s.maint.refresh(ctx, false)
 	}
 
+	if s.notifDigest != nil {
+		s.notifDigest.refresh(ctx, false)
+	}
+
 	return nil
+}
+
+// RefreshNotificationDigest refreshes the notification digest schedule.
+func (s *Server) RefreshNotificationDigest(ctx context.Context) {
+	s.serverMutex.RLock()
+	nd := s.notifDigest
+	s.serverMutex.RUnlock()
+
+	if nd != nil {
+		nd.refresh(ctx, true)
+	}
 }
 
 func handleRefresh(ctx context.Context, rc requestContext) (any, *apiError) {
@@ -587,12 +604,17 @@ func (s *Server) endUpload(ctx context.Context, src snapshot.SourceInfo, mwe *no
 func (s *Server) sendSnapshotReport(st notifydata.MultiSnapshotStatus) {
 	s.serverMutex.Lock()
 	rep := s.rep
+	nd := s.notifDigest
 	s.serverMutex.Unlock()
 
 	// send the notification without blocking if we still have the repository
 	// it's possible that repository was closed in the meantime.
 	if rep != nil {
 		notification.Send(s.rootctx, rep, "snapshot-report", st, s.reportSeverity(st), s.notificationTemplateOptions())
+
+		if nd != nil {
+			nd.refresh(s.rootctx, true)
+		}
 	}
 }
 
@@ -650,6 +672,11 @@ func (s *Server) SetRepository(ctx context.Context, rep repo.Repository) error {
 			s.maint.stop(ctx)
 			s.maint = nil
 		}
+
+		if s.notifDigest != nil {
+			s.notifDigest.stop(ctx)
+			s.notifDigest = nil
+		}
 	}
 
 	s.rep = rep
@@ -665,6 +692,7 @@ func (s *Server) SetRepository(ctx context.Context, rep repo.Repository) error {
 	}
 
 	s.maint = maybeStartMaintenanceManager(ctx, s.rep, s, s.options.MinMaintenanceInterval)
+	s.notifDigest = maybeStartNotificationDigestManager(ctx, s.rep, s)
 
 	s.sched = scheduler.Start(context.WithoutCancel(ctx), s.getSchedulerItems, scheduler.Options{
 		TimeNow:        clock.Now,
@@ -1089,6 +1117,16 @@ func (s *Server) getSchedulerItems(ctx context.Context, now time.Time) []schedul
 				Description: "maintenance",
 				Trigger:     s.maint.trigger,
 				NextTime:    nextMaintenanceTime,
+			})
+		}
+	}
+
+	if s.notifDigest != nil {
+		if nextDigestTime := s.notifDigest.nextDigestTime(); !nextDigestTime.IsZero() {
+			result = append(result, scheduler.Item{
+				Description: "notification digest",
+				Trigger:     s.notifDigest.trigger,
+				NextTime:    nextDigestTime,
 			})
 		}
 	}

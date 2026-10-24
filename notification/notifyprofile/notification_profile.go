@@ -3,6 +3,7 @@ package notifyprofile
 
 import (
 	"context"
+	"time"
 
 	"github.com/pkg/errors"
 
@@ -20,17 +21,21 @@ const notificationConfigManifestType = "notificationProfile"
 
 // Config is a struct that represents the configuration for a single notification profile.
 type Config struct {
-	ProfileName  string              `json:"profile"`
-	MethodConfig sender.MethodConfig `json:"method"`
-	MinSeverity  sender.Severity     `json:"minSeverity"`
+	ProfileName            string              `json:"profile"`
+	MethodConfig           sender.MethodConfig `json:"method"`
+	MinSeverity            sender.Severity     `json:"minSeverity"`
+	DigestInterval         time.Duration       `json:"digestInterval,omitempty"`
+	IncludeSilentSnapshots bool                `json:"includeSilentSnapshots,omitempty"`
 }
 
 // Summary contains JSON-serializable summary of a notification profile.
 type Summary struct {
-	ProfileName string `json:"profile"`
-	Type        string `json:"type"`
-	Summary     string `json:"summary"`
-	MinSeverity int32  `json:"minSeverity"`
+	ProfileName            string        `json:"profile"`
+	Type                   string        `json:"type"`
+	Summary                string        `json:"summary"`
+	MinSeverity            int32         `json:"minSeverity"`
+	DigestInterval         time.Duration `json:"digestInterval,omitempty"`
+	IncludeSilentSnapshots bool          `json:"includeSilentSnapshots,omitempty"`
 }
 
 // ListProfiles returns a list of notification profiles.

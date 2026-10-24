@@ -128,3 +128,44 @@ func TestNotificationProfile_WebHook(t *testing.T) {
 	// no profiles left
 	require.Empty(t, e.RunAndExpectSuccess(t, "notification", "profile", "list"))
 }
+
+func TestNotificationProfile_Digest(t *testing.T) {
+	t.Parallel()
+
+	e := testenv.NewCLITest(t, testenv.RepoFormatNotImportant, testenv.NewInProcRunner(t))
+
+	defer e.RunAndExpectSuccess(t, "repo", "disconnect")
+
+	dir1 := testutil.TempDirectory(t)
+	dir2 := testutil.TempDirectory(t)
+
+	e.RunAndExpectSuccess(t, "repo", "create", "filesystem", "--path", e.RepoDir)
+
+	// configure digest profile with 24h interval and include-silent-snapshots
+	e.RunAndExpectSuccess(t, "notification", "profile", "configure", "testsender",
+		"--profile-name=mydigest",
+		"--min-severity=warning",
+		"--digest-interval=24h",
+		"--include-silent-snapshots")
+
+	lines := e.RunAndExpectSuccess(t, "notification", "profile", "show", "--profile-name=mydigest")
+	require.Contains(t, lines[0], "Digest Interval: 24h0m0s (Include Silent Snapshots: true)")
+
+	// Create snapshots: one with report, one with --no-send-snapshot-report.
+	// Neither exceeds min-severity=warning, so both are silent snapshots.
+	e.RunAndExpectSuccess(t, "snap", "create", dir1)
+	e.RunAndExpectSuccess(t, "snap", "create", dir2, "--no-send-snapshot-report")
+
+	// No notification sent yet because digest interval is 24h.
+	require.Empty(t, e.NotificationsSent())
+
+	// Flush digest via CLI.
+	e.RunAndExpectSuccess(t, "notification", "profile", "flush", "--profile-name=mydigest")
+
+	require.Len(t, e.NotificationsSent(), 1)
+	msg := e.NotificationsSent()[0]
+	require.Contains(t, msg.Subject, "Kopia Digest: 2 snapshots succeeded")
+	require.Contains(t, msg.Body, "Snapshots Without Notifications (2)")
+	require.Contains(t, msg.Body, dir1)
+	require.Contains(t, msg.Body, dir2)
+}

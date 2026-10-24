@@ -215,6 +215,116 @@ func TestNotifyTemplate_snapshot_report_single_success(t *testing.T) {
 	verifyTemplate(t, "snapshot-report.html", ".success", args, defaultTestOptions)
 }
 
+func TestNotifyTemplate_digest_report(t *testing.T) {
+	lastSnap := time.Date(2019, 12, 31, 23, 0, 0, 0, time.UTC)
+
+	args := notification.MakeTemplateArgs(notifydata.DigestStatus{
+		WindowStart:            time.Date(2020, 1, 1, 3, 4, 5, 0, time.UTC),
+		WindowEnd:              time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC),
+		IncludeSilentSnapshots: true,
+		Errors: []notifydata.DigestErrorEntry{
+			{
+				Hostname:  "server-host",
+				EventTime: time.Date(2020, 1, 2, 1, 0, 10, 0, time.UTC),
+				ErrorInfo: &notifydata.ErrorInfo{
+					Operation:        "Maintenance",
+					OperationDetails: "Full Maintenance",
+					ErrorMessage:     "maintenance failed",
+					ErrorDetails:     "details",
+					StartTime:        time.Date(2020, 1, 2, 1, 0, 0, 0, time.UTC),
+					EndTime:          time.Date(2020, 1, 2, 1, 0, 10, 0, time.UTC),
+				},
+			},
+		},
+		NotifiedSnapshots: []*notifydata.ManifestWithError{
+			{
+				Manifest: snapshot.Manifest{
+					Source:    snapshot.SourceInfo{Host: "some-host", UserName: "some-user", Path: "/some/path"},
+					StartTime: fs.UTCTimestamp(time.Date(2020, 1, 2, 2, 0, 0, 0, time.UTC).UnixNano()),
+					EndTime:   fs.UTCTimestamp(time.Date(2020, 1, 2, 2, 0, 5, 0, time.UTC).UnixNano()),
+					RootEntry: &snapshot.DirEntry{
+						DirSummary: &fs.DirectorySummary{
+							TotalFileCount:    123,
+							TotalFileSize:     456,
+							TotalDirCount:     33,
+							IgnoredErrorCount: 2,
+							FailedEntries: []*fs.EntryWithError{
+								{
+									EntryPath: "/some/path/failed",
+									Error:     "permission denied",
+								},
+							},
+						},
+					},
+				},
+				Previous: &snapshot.Manifest{
+					Source:    snapshot.SourceInfo{Host: "some-host", UserName: "some-user", Path: "/some/path"},
+					StartTime: fs.UTCTimestamp(time.Date(2020, 1, 1, 2, 0, 0, 0, time.UTC).UnixNano()),
+					EndTime:   fs.UTCTimestamp(time.Date(2020, 1, 1, 2, 0, 5, 0, time.UTC).UnixNano()),
+					RootEntry: &snapshot.DirEntry{
+						DirSummary: &fs.DirectorySummary{
+							TotalFileCount: 100,
+							TotalFileSize:  400,
+							TotalDirCount:  30,
+						},
+					},
+				},
+			},
+			{
+				Error: "snapshot failed",
+				Manifest: snapshot.Manifest{
+					Source: snapshot.SourceInfo{Host: "some-host", UserName: "some-user", Path: "/failed/path"},
+				},
+			},
+		},
+		SilentSnapshots: []*notifydata.ManifestWithError{
+			{
+				Manifest: snapshot.Manifest{
+					Source:    snapshot.SourceInfo{Host: "quiet-host", UserName: "root", Path: "/var"},
+					StartTime: fs.UTCTimestamp(time.Date(2020, 1, 2, 2, 30, 0, 0, time.UTC).UnixNano()),
+					EndTime:   fs.UTCTimestamp(time.Date(2020, 1, 2, 2, 30, 2, 0, time.UTC).UnixNano()),
+					RootEntry: &snapshot.DirEntry{
+						DirSummary: &fs.DirectorySummary{
+							TotalFileCount: 50,
+							TotalFileSize:  2048,
+							TotalDirCount:  10,
+						},
+					},
+				},
+				Previous: &snapshot.Manifest{
+					Source:    snapshot.SourceInfo{Host: "quiet-host", UserName: "root", Path: "/var"},
+					StartTime: fs.UTCTimestamp(time.Date(2020, 1, 1, 2, 30, 0, 0, time.UTC).UnixNano()),
+					EndTime:   fs.UTCTimestamp(time.Date(2020, 1, 1, 2, 30, 2, 0, time.UTC).UnixNano()),
+					RootEntry: &snapshot.DirEntry{
+						DirSummary: &fs.DirectorySummary{
+							TotalFileCount: 45,
+							TotalFileSize:  1024,
+							TotalDirCount:  9,
+						},
+					},
+				},
+			},
+		},
+		MissingSources: []notifydata.MissingSourceStatus{
+			{
+				Source:           snapshot.SourceInfo{Host: "missing-host", UserName: "root", Path: "/etc"},
+				LastSnapshotTime: &lastSnap,
+			},
+			{
+				Source: snapshot.SourceInfo{Host: "never-host", UserName: "root", Path: "/opt"},
+			},
+		},
+	})
+
+	args.EventTime = time.Date(2020, 1, 2, 3, 4, 5, 6, time.UTC)
+	args.Hostname = "some-host"
+
+	verifyTemplate(t, "digest-report.txt", ".default", args, defaultTestOptions)
+	verifyTemplate(t, "digest-report.html", ".default", args, defaultTestOptions)
+	verifyTemplate(t, "digest-report.txt", ".alt", args, altTestOptions)
+	verifyTemplate(t, "digest-report.html", ".alt", args, altTestOptions)
+}
+
 func verifyTemplate(t *testing.T, embeddedTemplateName, expectedSuffix string, args any, opt notifytemplate.Options) {
 	t.Helper()
 

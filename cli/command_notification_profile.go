@@ -16,6 +16,7 @@ type commandNotificationProfile struct {
 	delete commandNotificationProfileDelete
 	test   commandNotificationProfileTest
 	show   commandNotificationProfileShow
+	flush  commandNotificationProfileFlush
 }
 
 func (c *commandNotificationProfile) setup(svc appServices, parent commandParent) {
@@ -25,6 +26,7 @@ func (c *commandNotificationProfile) setup(svc appServices, parent commandParent
 	c.test.setup(svc, cmd)
 	c.list.setup(svc, cmd)
 	c.show.setup(svc, cmd)
+	c.flush.setup(svc, cmd)
 }
 
 type notificationProfileFlag struct {

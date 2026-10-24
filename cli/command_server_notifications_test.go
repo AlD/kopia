@@ -102,3 +102,71 @@ func TestServerNotifications(t *testing.T) {
 		t.Error("notification not received in time")
 	}
 }
+
+func TestServerNotifications_Digest(t *testing.T) {
+	mux := http.NewServeMux()
+
+	notificationsReceived := make(chan string, 100)
+
+	mux.HandleFunc("/notification-webhook", func(w http.ResponseWriter, r *http.Request) {
+		var b bytes.Buffer
+
+		io.Copy(&b, r.Body)
+
+		notificationsReceived <- b.String()
+	})
+
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	env := testenv.NewCLITest(t, testenv.RepoFormatNotImportant, testenv.NewInProcRunner(t))
+
+	dir0 := testutil.TempDirectory(t)
+	dir1 := testutil.TempDirectory(t)
+
+	env.RunAndExpectSuccess(t, "repo", "create", "filesystem", "--path", env.RepoDir, "--override-username=another-user", "--override-hostname=another-host")
+	env.RunAndExpectSuccess(t, "snap", "create", dir0)
+
+	env.RunAndExpectSuccess(t, "repo", "connect", "filesystem", "--path", env.RepoDir, "--override-username=test-user", "--override-hostname=test-host")
+	env.RunAndExpectSuccess(t, "snap", "create", dir1)
+
+	// Wait slightly so dir0 is outside the upcoming 2s digest window.
+	time.Sleep(2500 * time.Millisecond)
+
+	// Setup webhook notification with a 2s digest interval and silent/missing snapshot overview.
+	env.RunAndExpectSuccess(t, "notification", "profile", "configure", "webhook",
+		"--profile-name=mydigest",
+		"--endpoint="+server.URL+"/notification-webhook",
+		"--method=POST",
+		"--format=html",
+		"--digest-interval=2s",
+		"--include-silent-snapshots")
+
+	var sp testutil.ServerParameters
+
+	wait, kill := env.RunAndProcessStderrAsync(t, sp.ProcessOutput, nil, "server", "start",
+		"--address=localhost:0",
+		"--insecure",
+		"--random-server-control-password",
+		"--shutdown-grace-period", "100ms",
+	)
+
+	defer func() {
+		kill()
+		wait()
+	}()
+
+	// Trigger server snapshot of dir1; it will be queued for the digest and sent when the 2s timer fires.
+	env.RunAndExpectSuccess(t, "server", "snapshot", "--address", sp.BaseURL, "--server-control-password", sp.ServerControlPassword, dir1)
+
+	select {
+	case not := <-notificationsReceived:
+		t.Logf("digest notification received: %v", not)
+		assert.Contains(t, not, "Notified Snapshots (1)")
+		assert.Contains(t, not, "Sources Without Snapshots in Period (1)")
+		assert.Contains(t, not, dir0)
+		assert.Contains(t, not, dir1)
+	case <-time.After(10 * time.Second):
+		t.Error("digest notification not received in time")
+	}
+}

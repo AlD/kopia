@@ -39,10 +39,11 @@ func (c *commandNotificationProfileShow) run(ctx context.Context, rep repo.Repos
 	summ := getProfileSummary(ctx, pc)
 
 	if !c.jo.jsonOutput {
-		c.out.printStdout("Profile %q Type %q Minimum Severity: %v\n%v\n",
+		c.out.printStdout("Profile %q Type %q Minimum Severity: %v%s\n%v\n",
 			summ.ProfileName,
 			pc.MethodConfig.Type,
 			notification.SeverityToString[pc.MinSeverity],
+			formatDigestSuffix(pc),
 			summ.Summary)
 
 		return nil

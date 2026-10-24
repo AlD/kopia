@@ -26,6 +26,8 @@ func handleNotificationProfileCreate(ctx context.Context, rc requestContext) (an
 		return nil, internalServerError(err)
 	}
 
+	rc.srv.RefreshNotificationDigest(ctx)
+
 	return &serverapi.Empty{}, nil
 }
 
@@ -66,6 +68,8 @@ func handleNotificationProfileDelete(ctx context.Context, rc requestContext) (an
 	}); err != nil {
 		return nil, internalServerError(err)
 	}
+
+	rc.srv.RefreshNotificationDigest(ctx)
 
 	return &serverapi.Empty{}, nil
 }

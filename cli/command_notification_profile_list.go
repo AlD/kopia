@@ -57,15 +57,24 @@ func (c *commandNotificationProfileList) run(ctx context.Context, rep repo.Repos
 				c.out.printStdout("\n")
 			}
 
-			c.out.printStdout("Profile %q Type %q Minimum Severity: %v\n  %v\n",
+			c.out.printStdout("Profile %q Type %q Minimum Severity: %v%s\n  %v\n",
 				summ.ProfileName,
 				pc.MethodConfig.Type,
 				notification.SeverityToString[pc.MinSeverity],
+				formatDigestSuffix(pc),
 				summ.Summary)
 		}
 	}
 
 	return nil
+}
+
+func formatDigestSuffix(pc notifyprofile.Config) string {
+	if pc.DigestInterval <= 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(" Digest Interval: %v (Include Silent Snapshots: %v)", pc.DigestInterval, pc.IncludeSilentSnapshots)
 }
 
 func getProfileSummary(ctx context.Context, pc notifyprofile.Config) notifyprofile.Summary {
@@ -74,6 +83,8 @@ func getProfileSummary(ctx context.Context, pc notifyprofile.Config) notifyprofi
 	summ.ProfileName = pc.ProfileName
 	summ.Type = string(pc.MethodConfig.Type)
 	summ.MinSeverity = int32(pc.MinSeverity)
+	summ.DigestInterval = pc.DigestInterval
+	summ.IncludeSilentSnapshots = pc.IncludeSilentSnapshots
 
 	// Provider returns a new instance of the notification provider.
 	if prov, err := sender.GetSender(ctx, pc.ProfileName, pc.MethodConfig.Type, pc.MethodConfig.Config); err == nil {

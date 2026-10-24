@@ -23,6 +23,7 @@ var embedded embed.FS
 // Template names.
 const (
 	TestNotification = "test-notification"
+	DigestReport     = "digest-report"
 )
 
 // Options provides options for template rendering.

@@ -47,6 +47,8 @@ func (*testProvider) NotificationTemplateOptions() notifytemplate.Options {
 	return notifytemplate.Options{}
 }
 
+func (*testProvider) RefreshNotificationDigest(context.Context) {}
+
 // Start starts an HTTP/2 test server that exposes only the gRPC repository
 // service and returns repo.APIServerInfo.
 func Start(t *testing.T, env *repotesting.Environment) *repo.APIServerInfo {

@@ -86,16 +86,19 @@ func init() {
 	}
 }
 
-func notificationSendersFromRepo(ctx context.Context, rep repo.Repository, severity Severity) ([]sender.Sender, error) {
+func notificationTargetsFromRepo(ctx context.Context, rep repo.Repository, templateName string, severity Severity) (immediateSenders []sender.Sender, digestProfiles []notifyprofile.Config, err error) {
 	profiles, err := notifyprofile.ListProfiles(ctx, rep)
 	if err != nil {
-		return nil, errors.Wrap(err, "unable to list notification profiles")
+		return nil, nil, errors.Wrap(err, "unable to list notification profiles")
 	}
-
-	var result []sender.Sender
 
 	for _, p := range profiles {
 		if severity < p.MinSeverity {
+			continue
+		}
+
+		if p.DigestInterval > 0 && templateName != notifytemplate.TestNotification {
+			digestProfiles = append(digestProfiles, p)
 			continue
 		}
 
@@ -105,10 +108,10 @@ func notificationSendersFromRepo(ctx context.Context, rep repo.Repository, sever
 			continue
 		}
 
-		result = append(result, s)
+		immediateSenders = append(immediateSenders, s)
 	}
 
-	return result, nil
+	return immediateSenders, digestProfiles, nil
 }
 
 // Send sends a notification for the given event.
@@ -137,7 +140,7 @@ func Send(ctx context.Context, rep repo.Repository, templateName string, eventAr
 
 // SendInternal sends a notification for the given event and returns an error.
 func SendInternal(ctx context.Context, rep repo.Repository, templateName string, eventArgs notifydata.TypedEventArgs, sev Severity, opt notifytemplate.Options) error {
-	senders, err := notificationSendersFromRepo(ctx, rep, sev)
+	senders, digestProfiles, err := notificationTargetsFromRepo(ctx, rep, templateName, sev)
 	if err != nil {
 		return errors.Wrap(err, "unable to get notification senders")
 	}
@@ -145,6 +148,12 @@ func SendInternal(ctx context.Context, rep repo.Repository, templateName string,
 	senders = append(senders, AdditionalSenders...)
 
 	var resultErr error
+
+	if len(digestProfiles) > 0 {
+		if err := queueNotificationsForProfiles(ctx, rep, digestProfiles, templateName, eventArgs, sev); err != nil {
+			resultErr = stderrors.Join(resultErr, errors.Wrap(err, "unable to queue digest notification"))
+		}
+	}
 
 	for _, s := range senders {
 		if err := SendTo(ctx, rep, s, templateName, eventArgs, sev, opt); err != nil {

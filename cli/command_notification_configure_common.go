@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/alecthomas/kingpin/v2"
 	"github.com/pkg/errors"
@@ -17,14 +18,24 @@ import (
 // commonNotificationOptions is a common configuration for notification methods.
 type commonNotificationOptions struct {
 	notificationProfileFlag
-	sendTestNotification bool
-	minSeverity          string
+	sendTestNotification      bool
+	minSeverity               string
+	digestInterval            []time.Duration
+	includeSilentSnapshots    bool
+	includeSilentSnapshotsSet bool
 }
 
 func (c *commonNotificationOptions) setup(svc appServices, cmd *kingpin.CmdClause) {
 	c.notificationProfileFlag.setup(svc, cmd)
 	cmd.Flag("send-test-notification", "Test the notification").BoolVar(&c.sendTestNotification)
 	cmd.Flag("min-severity", "Minimum severity").EnumVar(&c.minSeverity, mapKeys(notification.SeverityToNumber)...)
+	cmd.Flag("digest-interval", "Collect notifications over this duration before sending a combined digest (0s to send immediately)").DurationListVar(&c.digestInterval)
+	cmd.Flag("include-silent-snapshots", "Include an overview of snapshots without notifications and sources without snapshots in the digest").
+		PreAction(func(_ *kingpin.ParseContext) error {
+			c.includeSilentSnapshotsSet = true
+			return nil
+		}).
+		BoolVar(&c.includeSilentSnapshots)
 }
 
 // configureNotificationAction is a helper function that creates a Kingpin action that
@@ -40,8 +51,10 @@ func configureNotificationAction[T any](
 ) func(ctx *kingpin.ParseContext) error {
 	return svc.directRepositoryWriteAction(func(ctx context.Context, rep repo.DirectRepositoryWriter) error {
 		var (
-			defaultT      T
-			mergedOptions *T
+			defaultT               T
+			mergedOptions          *T
+			digestInterval         time.Duration
+			includeSilentSnapshots bool
 		)
 
 		// read the existing profile, if any.
@@ -66,6 +79,8 @@ func configureNotificationAction[T any](
 
 			mergedOptions = &parsedT
 			sev = oldProfile.MinSeverity
+			digestInterval = oldProfile.DigestInterval
+			includeSilentSnapshots = oldProfile.IncludeSilentSnapshots
 		} else {
 			mergedOptions = &defaultT
 		}
@@ -77,6 +92,14 @@ func configureNotificationAction[T any](
 		if c.minSeverity != "" {
 			// severity is specified on the command line, override the one from the profile.
 			sev = notification.SeverityToNumber[c.minSeverity]
+		}
+
+		for _, d := range c.digestInterval {
+			digestInterval = d
+		}
+
+		if c.includeSilentSnapshotsSet {
+			includeSilentSnapshots = c.includeSilentSnapshots
 		}
 
 		s, err := sender.GetSender(ctx, c.profileName, senderMethod, mergedOptions)
@@ -92,14 +115,24 @@ func configureNotificationAction[T any](
 
 		log(ctx).Infof("Saving notification profile %q of type %q with severity %q.", c.profileName, senderMethod, notification.SeverityToString[sev])
 
-		return notifyprofile.SaveProfile(ctx, rep, notifyprofile.Config{
+		if err := notifyprofile.SaveProfile(ctx, rep, notifyprofile.Config{
 			ProfileName: c.profileName,
 			MethodConfig: sender.MethodConfig{
 				Type:   senderMethod,
 				Config: mergedOptions,
 			},
-			MinSeverity: sev,
-		})
+			MinSeverity:            sev,
+			DigestInterval:         digestInterval,
+			IncludeSilentSnapshots: includeSilentSnapshots,
+		}); err != nil {
+			return errors.Wrap(err, "unable to save notification profile")
+		}
+
+		if _, err := notification.TimeToAttemptNextDigest(ctx, rep); err != nil {
+			log(ctx).Debugw("unable to update notification digest schedule", "err", err)
+		}
+
+		return nil
 	})
 }
 

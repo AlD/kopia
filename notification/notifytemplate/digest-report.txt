@@ -1,0 +1,41 @@
+Subject: {{.EventArgs.OverallStatus}} on {{.Hostname}}
+
+Digest Period: {{ .EventArgs.WindowStartTimestamp | formatTime }} - {{ .EventArgs.WindowEndTimestamp | formatTime }} ({{ .EventArgs.WindowDuration }})
+{{ if .EventArgs.Errors }}
+=== Errors ({{ len .EventArgs.Errors }}) ===
+{{ range .EventArgs.Errors }}
+Operation: {{ .ErrorInfo.OperationDetails }}{{ if .Hostname }} on {{ .Hostname }}{{ end }}
+  Started:  {{ .ErrorInfo.StartTimestamp | formatTime }}
+  Finished: {{ .ErrorInfo.EndTimestamp | formatTime }} ({{ .ErrorInfo.Duration }})
+  Message:  {{ .ErrorInfo.ErrorMessage }}
+{{ end }}{{ end }}{{ if .EventArgs.NotifiedSnapshots }}
+=== Notified Snapshots ({{ len .EventArgs.NotifiedSnapshots }}) ===
+{{ range .EventArgs.NotifiedSnapshots | sortSnapshotManifestsByName }}
+Source: {{ .Manifest.Source }}
+  Status:      {{ .StatusCode }}
+  Start:       {{ .StartTimestamp | formatTime }}
+  Duration:    {{ .Duration }}
+  Size:        {{ .TotalSize | bytes }}{{ .TotalSizeDelta | bytesDelta }}
+  Files:       {{ .TotalFiles | formatCount }}{{ .TotalFilesDelta | countDelta }}
+  Directories: {{ .TotalDirs | formatCount }}{{ .TotalDirsDelta | countDelta }}
+{{ if .Error }}  Error:       {{ .Error }}
+{{ end }}{{ if .Manifest.RootEntry }}{{ if .Manifest.RootEntry.DirSummary }}{{ if .Manifest.RootEntry.DirSummary.FailedEntries }}  Failed Entries:
+{{ range .Manifest.RootEntry.DirSummary.FailedEntries }}  - {{.EntryPath}}: {{.Error}}
+{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ if .EventArgs.IncludeSilentSnapshots }}{{ if .EventArgs.SilentSnapshots }}
+=== Snapshots Without Notifications ({{ len .EventArgs.SilentSnapshots }}) ===
+{{ range .EventArgs.SilentSnapshots | sortSnapshotManifestsByName }}
+Source: {{ .Manifest.Source }}
+  Status:      {{ .StatusCode }}
+  Start:       {{ .StartTimestamp | formatTime }}
+  Duration:    {{ .Duration }}
+  Size:        {{ .TotalSize | bytes }}{{ .TotalSizeDelta | bytesDelta }}
+  Files:       {{ .TotalFiles | formatCount }}{{ .TotalFilesDelta | countDelta }}
+  Directories: {{ .TotalDirs | formatCount }}{{ .TotalDirsDelta | countDelta }}
+{{ end }}{{ end }}{{ if .EventArgs.MissingSources }}
+=== Sources Without Snapshots in Period ({{ len .EventArgs.MissingSources }}) ===
+{{ range .EventArgs.MissingSources }}
+- {{ .Source }} (Last snapshot: {{ if .HasLastSnapshot }}{{ .LastSnapshotTimestamp | formatTime }}{{ else }}never{{ end }})
+{{ end }}{{ end }}{{ end }}
+Generated at {{ .EventTime | formatTime }} by Kopia {{ .KopiaBuildVersion }}.
+
+https://kopia.io/

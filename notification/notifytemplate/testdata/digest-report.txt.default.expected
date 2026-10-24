@@ -1,0 +1,51 @@
+Subject: Kopia Digest: 2 errors, 1 warning, 1 snapshot succeeded, 2 sources without snapshot on some-host
+
+Digest Period: Wed, 01 Jan 2020 03:04:05 +0000 - Thu, 02 Jan 2020 03:04:05 +0000 (24h0m0s)
+
+=== Errors (1) ===
+
+Operation: Full Maintenance on server-host
+  Started:  Thu, 02 Jan 2020 01:00:00 +0000
+  Finished: Thu, 02 Jan 2020 01:00:10 +0000 (10s)
+  Message:  maintenance failed
+
+=== Notified Snapshots (2) ===
+
+Source: some-user@some-host:/failed/path
+  Status:      fatal
+  Start:       Thu, 01 Jan 1970 00:00:00 +0000
+  Duration:    0s
+  Size:        0 B
+  Files:       0
+  Directories: 0
+  Error:       snapshot failed
+
+Source: some-user@some-host:/some/path
+  Status:      warnings
+  Start:       Thu, 02 Jan 2020 02:00:00 +0000
+  Duration:    5s
+  Size:        456 B (+56 B)
+  Files:       123 (+23)
+  Directories: 33 (+3)
+  Failed Entries:
+  - /some/path/failed: permission denied
+
+=== Snapshots Without Notifications (1) ===
+
+Source: root@quiet-host:/var
+  Status:      success
+  Start:       Thu, 02 Jan 2020 02:30:00 +0000
+  Duration:    2s
+  Size:        2 KB (+1 KB)
+  Files:       50 (+5)
+  Directories: 10 (+1)
+
+=== Sources Without Snapshots in Period (2) ===
+
+- root@missing-host:/etc (Last snapshot: Tue, 31 Dec 2019 23:00:00 +0000)
+
+- root@never-host:/opt (Last snapshot: never)
+
+Generated at Thu, 02 Jan 2020 03:04:05 +0000 by Kopia v0-unofficial.
+
+https://kopia.io/

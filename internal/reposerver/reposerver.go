@@ -46,6 +46,7 @@ type Provider interface {
 	Authenticator() auth.Authenticator
 	Authorizer() auth.Authorizer
 	NotificationTemplateOptions() notifytemplate.Options
+	RefreshNotificationDigest(ctx context.Context)
 }
 
 // Options encompasses the gRPC server options.
@@ -561,6 +562,8 @@ func (s *Server) handleSendNotificationRequest(ctx context.Context, rep repo.Rep
 		s.provider.NotificationTemplateOptions()); err != nil {
 		return errorResponse(err)
 	}
+
+	s.provider.RefreshNotificationDigest(ctx)
 
 	return &grpcapi.SessionResponse{
 		Response: &grpcapi.SessionResponse_SendNotification{

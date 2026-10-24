@@ -1,0 +1,201 @@
+Subject: Kopia Digest: 2 errors, 1 warning, 1 snapshot succeeded, 2 sources without snapshot on some-host
+
+<!doctype html>
+<html>
+<head>
+<style type="text/css">
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 16px;
+    }
+
+    thead tr {
+        background-color: #f2f2f2;
+    }
+
+    th, td {
+        border: 1px solid black;
+        padding: 4px;
+        text-align: left;
+    }
+
+    th {
+        background-color: #f2f2f2;
+    }
+
+    code {
+        background-color: #f2f2f2;
+        padding: 2px;
+    }
+
+    span.path {
+        font-family: monospace;
+        color: #344652;
+        font-weight: bold;
+    }
+
+    span.increase {
+        color: green;
+        font-style: italic;
+    }
+
+    span.decrease {
+        color: red;
+        font-style: italic;
+    }
+
+    tr.snapshotstatus-fatal {
+        background-color: #fde9e4;
+    }
+
+    tr.snapshotstatus-warnings, tr.snapshotstatus-error {
+        background-color: #fcffba;
+    }
+
+    tr.snapshotstatus-incomplete {
+        background-color: #8a8c7e;
+    }
+</style>
+</head>
+<body>
+<p><b>Digest Period:</b> Tue, 31 Dec 2019 19:04:05 PST &ndash; Wed, 01 Jan 2020 19:04:05 PST (24h0m0s)</p>
+
+
+<h3>Errors (1)</h3>
+<table border="1">
+<thead>
+    <tr>
+        <th>Host</th>
+        <th>Operation</th>
+        <th>Started</th>
+        <th>Duration</th>
+        <th>Error</th>
+    </tr>
+</thead>
+
+<tr class="snapshotstatus-fatal">
+    <td>server-host</td>
+    <td>Full Maintenance</td>
+    <td>Wed, 01 Jan 2020 17:00:00 PST</td>
+    <td>10s</td>
+    <td><b style="color:red">maintenance failed</b></td>
+</tr>
+
+</table>
+
+
+
+<h3>Notified Snapshots (2)</h3>
+<table border="1">
+<thead>
+    <tr>
+        <th>Source</th>
+        <th>Started</th>
+        <th>Duration</th>
+        <th>Total Size</th>
+        <th>Total Files</th>
+        <th>Total Directories</th>
+    </tr>
+</thead>
+
+<tr class="snapshotstatus-fatal">
+    <td><span class="path">some-user@some-host:/failed/path</span></td>
+    <td>Wed, 31 Dec 1969 16:00:00 PST</td>
+    <td>0s</td>
+    <td>0 B</td>
+    <td>0</td>
+    <td>0</td>
+</tr>
+
+<tr class="snapshotstatus-fatal">
+    <td colspan="6">
+        <b style="color:red">Error:</b> snapshot failed
+    </td>
+</tr>
+
+
+
+<tr class="snapshotstatus-warnings">
+    <td><span class="path">some-user@some-host:/some/path</span></td>
+    <td>Wed, 01 Jan 2020 18:00:00 PST</td>
+    <td>5s</td>
+    <td>456 B <span class='increase'>(&#x2191; 56 B)</span></td>
+    <td>123 <span class='increase'>(&#x2191; 23)</span></td>
+    <td>33 <span class='increase'>(&#x2191; 3)</span></td>
+</tr>
+
+
+
+
+<tr class="snapshotstatus-warnings">
+    <td colspan="6">
+        <b style="color:red">Failed Entries:</b>
+        <ul>
+        
+        <li><span class="path">/some/path/failed</span>: permission denied</li>
+        
+        </ul>
+    </td>
+</tr>
+
+
+
+
+</table>
+
+
+
+
+<h3>Snapshots Without Notifications (1)</h3>
+<table border="1">
+<thead>
+    <tr>
+        <th>Source</th>
+        <th>Started</th>
+        <th>Duration</th>
+        <th>Total Size</th>
+        <th>Total Files</th>
+        <th>Total Directories</th>
+    </tr>
+</thead>
+
+<tr class="snapshotstatus-success">
+    <td><span class="path">root@quiet-host:/var</span></td>
+    <td>Wed, 01 Jan 2020 18:30:00 PST</td>
+    <td>2s</td>
+    <td>2 KB <span class='increase'>(&#x2191; 1 KB)</span></td>
+    <td>50 <span class='increase'>(&#x2191; 5)</span></td>
+    <td>10 <span class='increase'>(&#x2191; 1)</span></td>
+</tr>
+
+</table>
+
+
+
+<h3>Sources Without Snapshots in Period (2)</h3>
+<table border="1">
+<thead>
+    <tr>
+        <th>Source</th>
+        <th>Last Snapshot</th>
+    </tr>
+</thead>
+
+<tr class="snapshotstatus-warnings">
+    <td><span class="path">root@missing-host:/etc</span></td>
+    <td>Tue, 31 Dec 2019 15:00:00 PST</td>
+</tr>
+
+<tr class="snapshotstatus-warnings">
+    <td><span class="path">root@never-host:/opt</span></td>
+    <td>never</td>
+</tr>
+
+</table>
+
+
+
+<p>Generated at Wed, 01 Jan 2020 19:04:05 PST by <a href="https://kopia.io">Kopia v0-unofficial</a>.</p>
+</body>
+</html>
